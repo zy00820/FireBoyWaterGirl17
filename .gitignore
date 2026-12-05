@@ -23,3 +23,12 @@ npm-debug.log*
 # BlueOS Studio
 .cache/
 .local/
+
+# 签名私钥 (绝对不能进 Git!)
+sign/private.pem
+
+# 本地产物目录
+rpk-output/
+
+# 打包器
+blueos-pack/
