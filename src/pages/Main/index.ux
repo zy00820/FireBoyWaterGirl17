@@ -10,17 +10,8 @@
       ctx: null,
       isRunning: false,
       animationId: null,
-      // 控制状态
       fireControls: { left: false, right: false, jump: false },
-      waterControls: { up: false, down: false, left: false, right: false },
-      // 屏幕尺寸
-      screenWidth: 466,
-      screenHeight: 466,
-      // 按钮按下状态
-      pressedButtons: {},
-      // 游戏区域尺寸
-      gameAreaHeight: 280,
-      controlAreaHeight: 186
+      waterControls: { up: false, down: false, left: false, right: false }
     },
 
     onReady() {
@@ -29,7 +20,7 @@
       this.setupCanvas()
       this.startGameLoop()
 
-      // 获取焦点以响应表冠事件
+      // 表冠焦点 (touch-focusable + requestFocus)
       const gameArea = this.$element('gameArea')
       gameArea.requestFocus(true)
     },
@@ -83,7 +74,6 @@
     },
 
     updateControls() {
-      // 更新火男孩控制
       if (this.game.fireBoy && this.game.fireBoy.alive) {
         if (this.fireControls.left) {
           this.game.fireBoy.moveLeft()
@@ -98,7 +88,6 @@
         }
       }
 
-      // 更新水女孩控制
       if (this.game.waterGirl && this.game.waterGirl.alive) {
         if (this.waterControls.left) {
           this.game.waterGirl.moveLeft()
@@ -116,20 +105,17 @@
 
     render() {
       if (!this.ctx || !this.game) return
-
-      this.game.draw(this.ctx, this.screenWidth, this.gameAreaHeight)
+      const canvas = this.$element('gameCanvas')
+      const w = canvas ? canvas.width : 466
+      const h = canvas ? canvas.height : 280
+      this.game.draw(this.ctx, w, h)
     },
 
-    // ========== 控制按钮事件 ==========
-
-    // WASD 区域触摸 - 火男孩控制
+    // ========== WASD 区域触摸 (火男孩) ==========
     onFireControlTouch(e) {
-      if (!this.canvas) this.setupCanvas()
-
       const touch = e.touches && e.touches[0]
       if (!touch) return
 
-      // 计算相对 WASD 区域的位置
       const wasdArea = this.$element('wasdArea')
       if (!wasdArea) return
 
@@ -137,18 +123,17 @@
       const relX = touch.clientX - rect.left
       const relY = touch.clientY - rect.top
 
-      // 确定按下哪个键 (WASD)
       const btnSize = rect.width / 3
       let key = null
 
       if (relX >= 0 && relX < btnSize && relY >= 0 && relY < btnSize * 2) {
-        key = 'A'  // 左
+        key = 'A'
       } else if (relX >= btnSize * 2 && relX < rect.width && relY >= 0 && relY < btnSize * 2) {
-        key = 'D'  // 右
+        key = 'D'
       } else if (relX >= btnSize && relX < btnSize * 2 && relY >= 0 && relY < btnSize) {
-        key = 'W'  // 跳
+        key = 'W'
       } else if (relX >= btnSize && relX < btnSize * 2 && relY >= btnSize && relY < rect.height) {
-        key = 'S'  // 下蹲(可选)
+        key = 'S'
       }
 
       if (key) {
@@ -164,25 +149,14 @@
 
     handleFireKey(key, pressed) {
       switch (key) {
-        case 'W':
-          this.fireControls.jump = pressed
-          break
-        case 'A':
-          this.fireControls.left = pressed
-          break
-        case 'D':
-          this.fireControls.right = pressed
-          break
-        case 'S':
-          // 下蹲 - 暂不实现
-          break
+        case 'W': this.fireControls.jump = pressed; break
+        case 'A': this.fireControls.left = pressed; break
+        case 'D': this.fireControls.right = pressed; break
       }
     },
 
-    // 方向键区域触摸 - 水女孩控制
+    // ========== 方向键区域触摸 (水女孩) ==========
     onWaterControlTouch(e) {
-      if (!this.canvas) this.setupCanvas()
-
       const touch = e.touches && e.touches[0]
       if (!touch) return
 
@@ -193,7 +167,6 @@
       const relX = touch.clientX - rect.left
       const relY = touch.clientY - rect.top
 
-      // 确定按下哪个方向键
       const btnSize = rect.width / 3
       let dir = null
 
@@ -221,24 +194,15 @@
 
     handleWaterDir(dir, pressed) {
       switch (dir) {
-        case 'UP':
-          this.waterControls.up = pressed
-          break
-        case 'DOWN':
-          this.waterControls.down = pressed
-          break
-        case 'LEFT':
-          this.waterControls.left = pressed
-          break
-        case 'RIGHT':
-          this.waterControls.right = pressed
-          break
+        case 'UP':    this.waterControls.up = pressed; break
+        case 'DOWN':  this.waterControls.down = pressed; break
+        case 'LEFT':  this.waterControls.left = pressed; break
+        case 'RIGHT': this.waterControls.right = pressed; break
       }
     },
 
     // ========== 表冠事件 ==========
     onRotation(e) {
-      // 表冠旋转滑动地图
       if (this.game && this.game.gameState === 'playing') {
         const delta = e.delta || (e.direction ? 1 : -1)
         this.game.moveMap(delta)
@@ -248,22 +212,17 @@
     // ========== 游戏结束点击 ==========
     onGameCanvasClick(e) {
       if (this.game.gameState === 'win') {
-        // 进入下一关或返回选关
         if (this.currentLevel < LEVELS.length - 1) {
           this.currentLevel++
-          this.initGame()
         } else {
-          // 通关全部关卡
           this.currentLevel = 0
-          this.initGame()
         }
+        this.initGame()
       } else if (this.game.gameState === 'lose') {
-        // 重试当前关
         this.initGame()
       }
     },
 
-    // ========== 生命周期 ==========
     onDestroy() {
       this.stopGameLoop()
     }
@@ -271,161 +230,170 @@
 </script>
 
 <template>
-  <div class="w-full h-full bg-gray-900 flex-col">
-    <!-- 游戏区域 -->
+  <div class="page">
+
+    <!-- 游戏区域 (表冠焦点 + 静态心跳) -->
     <div
+      class="game-area"
       id="gameArea"
-      class="w-full"
-      style="height: 60%;"
+      touch-focusable="true"
+      rotation-sensitivity="2"
+      requestfocus="true"
       @rotation="onRotation"
       @click="onGameCanvasClick"
-      requestfocus="true"
     >
       <canvas
+        class="game-canvas"
         id="gameCanvas"
-        class="w-full h-full"
       ></canvas>
     </div>
 
-    <!-- 控制区域 -->
-    <div class="w-full flex" style="height: 40%;">
-      <!-- 左下四分之一: WASD (火男孩控制) -->
+    <!-- 控制区 flex-row 左 WASD 右 方向键 -->
+    <div class="controls-row">
+
+      <!-- 左下: WASD (火男孩) 用 flex-column + margin 布局, 不用 absolute -->
       <div
+        class="controls-half"
         id="wasdArea"
-        class="flex justify-center items-center"
-        style="width: 50%; height: 100%;"
         @touchstart="onFireControlTouch"
         @touchmove="onFireControlTouch"
         @touchend="onFireControlEnd"
         @touchcancel="onFireControlEnd"
       >
-        <div class="relative" style="width: 120px; height: 100%;">
-          <!-- W 键 (上) - 跳跃 -->
-          <div
-            class="absolute rounded-lg flex items-center justify-center text-lg font-bold"
-            style="
-              width: 40px; height: 30px;
-              left: 40px; top: 5px;
-              background: linear-gradient(135deg, #ff6b6b, #ff4444);
-              box-shadow: 0 2px 4px rgba(255,68,68,0.4);
-              color: #fff;
-            "
-          >W</div>
-
-          <!-- A 键 (左) -->
-          <div
-            class="absolute rounded-lg flex items-center justify-center text-lg font-bold"
-            style="
-              width: 40px; height: 30px;
-              left: 0; top: 40px;
-              background: linear-gradient(135deg, #ff6b6b, #ff4444);
-              box-shadow: 0 2px 4px rgba(255,68,68,0.4);
-              color: #fff;
-            "
-          >A</div>
-
-          <!-- S 键 (下) -->
-          <div
-            class="absolute rounded-lg flex items-center justify-center text-lg font-bold opacity-60"
-            style="
-              width: 40px; height: 30px;
-              left: 40px; top: 40px;
-              background: linear-gradient(135deg, #ff6b6b, #ff4444);
-              box-shadow: 0 2px 4px rgba(255,68,68,0.4);
-              color: #fff;
-            "
-          >S</div>
-
-          <!-- D 键 (右) -->
-          <div
-            class="absolute rounded-lg flex items-center justify-center text-lg font-bold"
-            style="
-              width: 40px; height: 30px;
-              left: 80px; top: 40px;
-              background: linear-gradient(135deg, #ff6b6b, #ff4444);
-              box-shadow: 0 2px 4px rgba(255,68,68,0.4);
-              color: #fff;
-            "
-          >D</div>
-
-          <!-- 标签 -->
-          <div
-            class="absolute text-xs text-gray-400"
-            style="bottom: 0; left: 0; width: 100%; text-align: center;"
-          >🔥火男孩</div>
+        <div class="pad-stack">
+          <text class="pad-label-top">🔥</text>
+          <div class="pad-row-center">
+            <text class="btn-fire">W</text>
+          </div>
+          <div class="pad-row-center">
+            <text class="btn-fire">A</text>
+            <text class="btn-fire btn-spacer">S</text>
+            <text class="btn-fire">D</text>
+          </div>
+          <text class="pad-label-bottom">火男孩</text>
         </div>
       </div>
 
-      <!-- 右下四分之一: 方向键 (水女孩控制) -->
+      <!-- 右下: 方向键 (水女孩) -->
       <div
+        class="controls-half"
         id="directionArea"
-        class="flex justify-center items-center"
-        style="width: 50%; height: 100%;"
         @touchstart="onWaterControlTouch"
         @touchmove="onWaterControlTouch"
         @touchend="onWaterControlEnd"
         @touchcancel="onWaterControlEnd"
       >
-        <div class="relative" style="width: 120px; height: 100%;">
-          <!-- ↑ 键 (上) - 跳跃 -->
-          <div
-            class="absolute rounded-lg flex items-center justify-center text-lg font-bold"
-            style="
-              width: 40px; height: 30px;
-              left: 40px; top: 5px;
-              background: linear-gradient(135deg, #4dabf7, #1c7ed6);
-              box-shadow: 0 2px 4px rgba(28,126,214,0.4);
-              color: #fff;
-            "
-          >↑</div>
-
-          <!-- ← 键 (左) -->
-          <div
-            class="absolute rounded-lg flex items-center justify-center text-lg font-bold"
-            style="
-              width: 40px; height: 30px;
-              left: 0; top: 40px;
-              background: linear-gradient(135deg, #4dabf7, #1c7ed6);
-              box-shadow: 0 2px 4px rgba(28,126,214,0.4);
-              color: #fff;
-            "
-          >←</div>
-
-          <!-- ↓ 键 (下) -->
-          <div
-            class="absolute rounded-lg flex items-center justify-center text-lg font-bold opacity-60"
-            style="
-              width: 40px; height: 30px;
-              left: 40px; top: 40px;
-              background: linear-gradient(135deg, #4dabf7, #1c7ed6);
-              box-shadow: 0 2px 4px rgba(28,126,214,0.4);
-              color: #fff;
-            "
-          >↓</div>
-
-          <!-- → 键 (右) -->
-          <div
-            class="absolute rounded-lg flex items-center justify-center text-lg font-bold"
-            style="
-              width: 40px; height: 30px;
-              left: 80px; top: 40px;
-              background: linear-gradient(135deg, #4dabf7, #1c7ed6);
-              box-shadow: 0 2px 4px rgba(28,126,214,0.4);
-              color: #fff;
-            "
-          >→</div>
-
-          <!-- 标签 -->
-          <div
-            class="absolute text-xs text-gray-400"
-            style="bottom: 0; left: 0; width: 100%; text-align: center;"
-          >💧水女孩</div>
+        <div class="pad-stack">
+          <text class="pad-label-top">💧</text>
+          <div class="pad-row-center">
+            <text class="btn-water">↑</text>
+          </div>
+          <div class="pad-row-center">
+            <text class="btn-water">←</text>
+            <text class="btn-water btn-spacer">↓</text>
+            <text class="btn-water">→</text>
+          </div>
+          <text class="pad-label-bottom">水女孩</text>
         </div>
       </div>
+
     </div>
   </div>
 </template>
 
 <style>
-  @tailwind utilities;
+.page {
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  background-color: #111122;
+}
+
+/* 游戏区 - 有明确尺寸 + relative (子元素安全) */
+.game-area {
+  position: relative;
+  width: 100%;
+  height: 60%;
+  background-color: #1a1a2e;
+}
+
+.game-canvas {
+  width: 100%;
+  height: 100%;
+}
+
+/* 控制区 */
+.controls-row {
+  width: 100%;
+  height: 40%;
+  flex-direction: row;
+  background-color: #0d0d1a;
+}
+
+.controls-half {
+  width: 50%;
+  height: 100%;
+  justify-content: center;
+  align-items: center;
+}
+
+/* D-pad 堆叠布局 - 纯 flex + margin, 不碰 absolute */
+.pad-stack {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 120px;
+}
+
+.pad-row-center {
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  margin-top: 2px;
+}
+
+/* 火男孩按键 */
+.btn-fire {
+  width: 40px;
+  height: 30px;
+  margin-top: 2px;
+  margin-left: 2px;
+  margin-right: 2px;
+  text-align: center;
+  line-height: 30px;
+  font-size: 18px;
+  color: #ffffff;
+  background-color: #cc3333;
+  border-radius: 6px;
+}
+
+/* 水女孩按键 */
+.btn-water {
+  width: 40px;
+  height: 30px;
+  margin-top: 2px;
+  margin-left: 2px;
+  margin-right: 2px;
+  text-align: center;
+  line-height: 30px;
+  font-size: 18px;
+  color: #ffffff;
+  background-color: #2266cc;
+  border-radius: 6px;
+}
+
+.btn-spacer {
+  opacity: 0.5;
+}
+
+.pad-label-top {
+  font-size: 16px;
+  margin-bottom: 4px;
+}
+
+.pad-label-bottom {
+  font-size: 12px;
+  color: #888899;
+  margin-top: 6px;
+}
 </style>
