@@ -1,0 +1,27 @@
+{
+  "package": "com.fireboy.watergirl17",
+  "name": "冰火人17",
+  "icon": "/assets/images/logo.png",
+  "versionName": "1.0.0",
+  "versionCode": 1,
+  "deviceTypeList": ["watch-square", "watch-round"],
+  "appCategory": ["games", "pastime"],
+  "config": {
+    "designWidth": 466
+  },
+  "router": {
+    "entry": "Main",
+    "pages": {
+      "Main": {
+        "component": "index"
+      },
+      "LevelSelect": {
+        "component": "index"
+      }
+    }
+  },
+  "display": {
+    "backgroundColor": "#000000"
+  },
+  "features": []
+}

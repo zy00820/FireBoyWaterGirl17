@@ -1,0 +1,11 @@
+{
+  "name": "FireBoyWaterGirl17",
+  "version": "1.0.0",
+  "description": "森林冰火人17 - iQOO Watch GT 适配版",
+  "main": "src/app.ux",
+  "scripts": {
+    "build": "blueos build",
+    "dev": "blueos dev"
+  },
+  "dependencies": {}
+}

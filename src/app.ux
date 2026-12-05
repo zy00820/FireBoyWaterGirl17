@@ -1,0 +1,20 @@
+<script>
+  export default {
+    onCreate() {
+      console.info('冰火人17应用创建')
+    },
+    onShow() {
+      console.info('冰火人17应用显示')
+    },
+    onHide() {
+      console.info('冰火人17应用隐藏')
+    },
+    onDestroy() {
+      console.info('冰火人17应用销毁')
+    }
+  }
+</script>
+
+<style>
+  @tailwind utilities;
+</style>

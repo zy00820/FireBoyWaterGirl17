@@ -1,0 +1,51 @@
+<script>
+  import LEVELS from '../Main/levels.js'
+
+  export default {
+    data: {
+      levels: LEVELS
+    },
+
+    onLevelClick(levelId) {
+      // 跳转到主游戏页面并指定关卡
+      this.$app.$def.currentLevel = levelId - 1
+      this.router.replace({
+        uri: '/Main'
+      })
+    }
+  }
+</script>
+
+<template>
+  <div class="w-full h-full bg-gray-900 flex-col items-center justify-center p-4">
+    <!-- 标题 -->
+    <div class="text-white text-xl font-bold mb-4 text-center">森林冰火人17</div>
+    <div class="text-gray-400 text-sm mb-6 text-center">选择关卡</div>
+
+    <!-- 关卡网格 -->
+    <div class="flex-wrap justify-center items-center" style="width: 100%;">
+      <div
+        for="level in levels"
+        class="m-1 rounded-lg flex items-center justify-center cursor-pointer"
+        style="
+          width: 40px; height: 40px;
+          background: linear-gradient(135deg, #667eea, #764ba2);
+        "
+        @click="onLevelClick(level.id)"
+      >
+        <text class="text-white font-bold text-sm">{{ level.id }}</text>
+      </div>
+    </div>
+
+    <!-- 说明 -->
+    <div class="mt-6 text-gray-500 text-xs text-center">
+      <div>🔥 WASD 控制火男孩</div>
+      <div>💧 方向键控制水女孩</div>
+      <div>⌚ 转动表冠滑动地图</div>
+    </div>
+  </div>
+</template>
+
+<style>
+  @tailwind utilities;
+</style>
