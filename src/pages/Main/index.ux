@@ -1,230 +1,209 @@
 <script>
   import LEVELS from './levels.js'
-  import { Game } from './gameEngine.js'
+  import { Game, CANVAS_W, CANVAS_H, createSafeContext } from './gameEngine.js'
+
+  // 屏幕是 466x466；布局（px 写死，不用百分比）
+  // 状态栏 28 + 游戏区 260 + 控制区 178 = 466
+  const HUD_H = 28
+  const GAME_H = CANVAS_H
+  const CTRL_TOP = HUD_H + GAME_H
+  const HALF_W = 233
 
   export default {
     data: {
       game: null,
-      currentLevel: 0,
-      canvas: null,
-      ctx: null,
-      isRunning: false,
-      animationId: null,
-      fireControls: { left: false, right: false, jump: false },
-      waterControls: { up: false, down: false, left: false, right: false }
+      levelIndex: 0,
+      hud: '加载中...',
+      ctxMode: 'none'
+    },
+
+    onInit() {
+      this.ctx = null
+      this.ready = false
+      this.loopTimer = null
+      this.fire = { left: false, right: false, jump: false }
+      this.water = { left: false, right: false, jump: false }
+      this.lastHud = ''
     },
 
     onReady() {
-      console.info('森林冰火人17 游戏启动')
       this.initGame()
-      this.setupCanvas()
-      this.startGameLoop()
 
-      // 表冠焦点 (touch-focusable + requestFocus)
-      const gameArea = this.$element('gameArea')
-      gameArea.requestFocus(true)
+      const canvasEl = this.$element('gameCanvas')
+      this.ctx = createSafeContext(canvasEl)
+      this.ctxMode = this.ctx.mode
+      if (!this.ctx.ready) {
+        this.hud = '画布初始化失败（' + this.ctx.mode + '）'
+      }
+      this.updateHud()
+
+      try {
+        const area = this.$element('gameArea')
+        if (area && typeof area.requestFocus === 'function') area.requestFocus(true)
+      } catch (e) {}
+
+      this.startLoop()
     },
 
     onShow() {
-      if (!this.isRunning) {
-        this.startGameLoop()
-      }
+      this.startLoop()
     },
 
     onHide() {
-      this.stopGameLoop()
+      this.stopLoop()
+    },
+
+    onDestroy() {
+      this.stopLoop()
     },
 
     initGame() {
       this.game = new Game()
-      this.game.loadLevel(LEVELS[this.currentLevel])
-      this.fireControls = { left: false, right: false, jump: false }
-      this.waterControls = { up: false, down: false, left: false, right: false }
+      this.game.loadLevel(LEVELS[this.levelIndex])
+      this.fire = { left: false, right: false, jump: false }
+      this.water = { left: false, right: false, jump: false }
+      this.updateHud(true)
     },
 
-    setupCanvas() {
-      this.canvas = this.$element('gameCanvas')
-      if (this.canvas) {
-        this.ctx = this.canvas.getContext('2d')
+    startLoop() {
+      if (this.loopTimer) return
+      const self = this
+      const step = function () {
+        if (!self.loopTimer) return
+        self.tick()
+        self.loopTimer = setTimeout(step, 40)
+      }
+      this.loopTimer = setTimeout(step, 40)
+    },
+
+    stopLoop() {
+      if (this.loopTimer) {
+        clearTimeout(this.loopTimer)
+        this.loopTimer = null
       }
     },
 
-    startGameLoop() {
-      if (this.isRunning) return
-      this.isRunning = true
+    tick() {
+      if (!this.game) return
 
-      const loop = () => {
-        if (!this.isRunning) return
+      this.applyControls()
+      this.game.update()
 
-        this.updateControls()
-        this.game.update()
-        this.render()
-
-        this.animationId = setTimeout(loop, 1000 / 30)
-      }
-      loop()
+      if (this.ctx) this.game.draw(this.ctx)
+      this.updateHud()
     },
 
-    stopGameLoop() {
-      this.isRunning = false
-      if (this.animationId) {
-        clearTimeout(this.animationId)
-        this.animationId = null
-      }
-    },
+    applyControls() {
+      const g = this.game
 
-    updateControls() {
-      if (this.game.fireBoy && this.game.fireBoy.alive) {
-        if (this.fireControls.left) {
-          this.game.fireBoy.moveLeft()
-        } else if (this.fireControls.right) {
-          this.game.fireBoy.moveRight()
-        } else {
-          this.game.fireBoy.stop()
-        }
-        if (this.fireControls.jump) {
-          this.game.fireBoy.jump()
-          this.fireControls.jump = false
+      if (g.fireBoy && g.fireBoy.alive && !g.fireBoy.reachedGoal) {
+        if (this.fire.left) g.fireBoy.moveLeft()
+        else if (this.fire.right) g.fireBoy.moveRight()
+        else g.fireBoy.stop()
+        if (this.fire.jump) {
+          g.fireBoy.jump()
+          this.fire.jump = false
         }
       }
 
-      if (this.game.waterGirl && this.game.waterGirl.alive) {
-        if (this.waterControls.left) {
-          this.game.waterGirl.moveLeft()
-        } else if (this.waterControls.right) {
-          this.game.waterGirl.moveRight()
-        } else {
-          this.game.waterGirl.stop()
-        }
-        if (this.waterControls.up) {
-          this.game.waterGirl.jump()
-          this.waterControls.up = false
+      if (g.waterGirl && g.waterGirl.alive && !g.waterGirl.reachedGoal) {
+        if (this.water.left) g.waterGirl.moveLeft()
+        else if (this.water.right) g.waterGirl.moveRight()
+        else g.waterGirl.stop()
+        if (this.water.jump) {
+          g.waterGirl.jump()
+          this.water.jump = false
         }
       }
     },
 
-    render() {
-      if (!this.ctx || !this.game) return
-      const canvas = this.$element('gameCanvas')
-      const w = canvas ? canvas.width : 466
-      const h = canvas ? canvas.height : 280
-      this.game.draw(this.ctx, w, h)
-    },
-
-    // ========== WASD 区域触摸 (火男孩) ==========
-    onFireControlTouch(e) {
-      const touch = e.touches && e.touches[0]
-      if (!touch) return
-
-      const wasdArea = this.$element('wasdArea')
-      if (!wasdArea) return
-
-      const rect = wasdArea.getBoundingClientRect()
-      const relX = touch.clientX - rect.left
-      const relY = touch.clientY - rect.top
-
-      const btnSize = rect.width / 3
-      let key = null
-
-      if (relX >= 0 && relX < btnSize && relY >= 0 && relY < btnSize * 2) {
-        key = 'A'
-      } else if (relX >= btnSize * 2 && relX < rect.width && relY >= 0 && relY < btnSize * 2) {
-        key = 'D'
-      } else if (relX >= btnSize && relX < btnSize * 2 && relY >= 0 && relY < btnSize) {
-        key = 'W'
-      } else if (relX >= btnSize && relX < btnSize * 2 && relY >= btnSize && relY < rect.height) {
-        key = 'S'
-      }
-
-      if (key) {
-        this.handleFireKey(key, true)
+    updateHud(force) {
+      const text = this.game ? this.game.hudText() : ''
+      if (force || text !== this.lastHud) {
+        this.lastHud = text
+        this.hud = text
       }
     },
 
-    onFireControlEnd(e) {
-      this.fireControls.left = false
-      this.fireControls.right = false
-      this.fireControls.jump = false
+    touchPoint(e) {
+      const t = (e.touches && e.touches[0]) || (e.changedTouches && e.changedTouches[0])
+      if (!t) return null
+      let x = t.clientX
+      let y = t.clientY
+      if (typeof x !== 'number') x = t.pageX
+      if (typeof y !== 'number') y = t.pageY
+      if (typeof x !== 'number' || typeof y !== 'number') return null
+      return { x: x, y: y }
     },
 
-    handleFireKey(key, pressed) {
-      switch (key) {
-        case 'W': this.fireControls.jump = pressed; break
-        case 'A': this.fireControls.left = pressed; break
-        case 'D': this.fireControls.right = pressed; break
+    // 左下四分之一：WASD（火男孩）
+    onFireTouch(e) {
+      const p = this.touchPoint(e)
+      if (!p) return
+      const relX = p.x
+      const relY = p.y - CTRL_TOP
+
+      this.fire.left = false
+      this.fire.right = false
+
+      if (relX < HALF_W / 3) {
+        this.fire.left = true
+      } else if (relX > HALF_W * 2 / 3) {
+        this.fire.right = true
+      } else {
+        this.fire.jump = true
       }
     },
 
-    // ========== 方向键区域触摸 (水女孩) ==========
-    onWaterControlTouch(e) {
-      const touch = e.touches && e.touches[0]
-      if (!touch) return
+    onFireEnd() {
+      this.fire.left = false
+      this.fire.right = false
+      this.fire.jump = false
+    },
 
-      const dirArea = this.$element('directionArea')
-      if (!dirArea) return
+    // 右下四分之一：上下左右（水女孩）
+    onWaterTouch(e) {
+      const p = this.touchPoint(e)
+      if (!p) return
+      const relX = p.x - HALF_W
+      const relY = p.y - CTRL_TOP
 
-      const rect = dirArea.getBoundingClientRect()
-      const relX = touch.clientX - rect.left
-      const relY = touch.clientY - rect.top
+      this.water.left = false
+      this.water.right = false
 
-      const btnSize = rect.width / 3
-      let dir = null
-
-      if (relX >= btnSize && relX < btnSize * 2 && relY >= 0 && relY < btnSize) {
-        dir = 'UP'
-      } else if (relX >= btnSize && relX < btnSize * 2 && relY >= btnSize * 2 && relY < rect.height) {
-        dir = 'DOWN'
-      } else if (relX >= 0 && relX < btnSize && relY >= btnSize && relY < btnSize * 2) {
-        dir = 'LEFT'
-      } else if (relX >= btnSize * 2 && relX < rect.width && relY >= btnSize && relY < btnSize * 2) {
-        dir = 'RIGHT'
-      }
-
-      if (dir) {
-        this.handleWaterDir(dir, true)
+      if (relX < HALF_W / 3) {
+        this.water.left = true
+      } else if (relX > HALF_W * 2 / 3) {
+        this.water.right = true
+      } else if (relY < 89) {
+        this.water.jump = true
       }
     },
 
-    onWaterControlEnd(e) {
-      this.waterControls.left = false
-      this.waterControls.right = false
-      this.waterControls.up = false
-      this.waterControls.down = false
+    onWaterEnd() {
+      this.water.left = false
+      this.water.right = false
+      this.water.jump = false
     },
 
-    handleWaterDir(dir, pressed) {
-      switch (dir) {
-        case 'UP':    this.waterControls.up = pressed; break
-        case 'DOWN':  this.waterControls.down = pressed; break
-        case 'LEFT':  this.waterControls.left = pressed; break
-        case 'RIGHT': this.waterControls.right = pressed; break
-      }
-    },
-
-    // ========== 表冠事件 ==========
     onRotation(e) {
-      if (this.game && this.game.gameState === 'playing') {
-        const delta = e.delta || (e.direction ? 1 : -1)
-        this.game.moveMap(delta)
-      }
+      if (!this.game) return
+      let delta = 0
+      if (typeof e.delta === 'number') delta = e.delta
+      else if (typeof e.direction === 'number') delta = e.direction
+      else if (e.direction) delta = 1
+      if (delta === 0) return
+      this.game.moveMap(delta > 0 ? 1 : -1)
     },
 
-    // ========== 游戏结束点击 ==========
-    onGameCanvasClick(e) {
+    onTapGame() {
+      if (!this.game) return
       if (this.game.gameState === 'win') {
-        if (this.currentLevel < LEVELS.length - 1) {
-          this.currentLevel++
-        } else {
-          this.currentLevel = 0
-        }
+        this.levelIndex = (this.levelIndex + 1) % LEVELS.length
         this.initGame()
       } else if (this.game.gameState === 'lose') {
         this.initGame()
       }
-    },
-
-    onDestroy() {
-      this.stopGameLoop()
     }
   }
 </script>
@@ -232,7 +211,8 @@
 <template>
   <div class="page">
 
-    <!-- 游戏区域 (表冠焦点 + 静态心跳) -->
+    <text class="hud">{{ hud }}</text>
+
     <div
       class="game-area"
       id="gameArea"
@@ -240,60 +220,48 @@
       rotation-sensitivity="2"
       requestfocus="true"
       @rotation="onRotation"
-      @click="onGameCanvasClick"
+      @click="onTapGame"
     >
-      <canvas
-        class="game-canvas"
-        id="gameCanvas"
-      ></canvas>
+      <canvas class="game-canvas" id="gameCanvas"></canvas>
     </div>
 
-    <!-- 控制区 flex-row 左 WASD 右 方向键 -->
     <div class="controls-row">
 
-      <!-- 左下: WASD (火男孩) 用 flex-column + margin 布局, 不用 absolute -->
       <div
         class="controls-half"
         id="wasdArea"
-        @touchstart="onFireControlTouch"
-        @touchmove="onFireControlTouch"
-        @touchend="onFireControlEnd"
-        @touchcancel="onFireControlEnd"
+        @touchstart="onFireTouch"
+        @touchmove="onFireTouch"
+        @touchend="onFireEnd"
+        @touchcancel="onFireEnd"
       >
-        <div class="pad-stack">
-          <text class="pad-label-top">🔥</text>
-          <div class="pad-row-center">
-            <text class="btn-fire">W</text>
+        <div class="pad">
+          <text class="pad-title">火男孩</text>
+          <text class="key key-fire">W</text>
+          <div class="pad-row">
+            <text class="key key-fire">A</text>
+            <text class="key key-fire key-dim">S</text>
+            <text class="key key-fire">D</text>
           </div>
-          <div class="pad-row-center">
-            <text class="btn-fire">A</text>
-            <text class="btn-fire btn-spacer">S</text>
-            <text class="btn-fire">D</text>
-          </div>
-          <text class="pad-label-bottom">火男孩</text>
         </div>
       </div>
 
-      <!-- 右下: 方向键 (水女孩) -->
       <div
         class="controls-half"
-        id="directionArea"
-        @touchstart="onWaterControlTouch"
-        @touchmove="onWaterControlTouch"
-        @touchend="onWaterControlEnd"
-        @touchcancel="onWaterControlEnd"
+        id="dirArea"
+        @touchstart="onWaterTouch"
+        @touchmove="onWaterTouch"
+        @touchend="onWaterEnd"
+        @touchcancel="onWaterEnd"
       >
-        <div class="pad-stack">
-          <text class="pad-label-top">💧</text>
-          <div class="pad-row-center">
-            <text class="btn-water">↑</text>
+        <div class="pad">
+          <text class="pad-title">水女孩</text>
+          <text class="key key-water">↑</text>
+          <div class="pad-row">
+            <text class="key key-water">←</text>
+            <text class="key key-water key-dim">↓</text>
+            <text class="key key-water">→</text>
           </div>
-          <div class="pad-row-center">
-            <text class="btn-water">←</text>
-            <text class="btn-water btn-spacer">↓</text>
-            <text class="btn-water">→</text>
-          </div>
-          <text class="pad-label-bottom">水女孩</text>
         </div>
       </div>
 
@@ -304,96 +272,87 @@
 <style>
 .page {
   flex-direction: column;
-  width: 100%;
-  height: 100%;
-  background-color: #111122;
+  width: 466px;
+  height: 466px;
+  background-color: #0b0b16;
 }
 
-/* 游戏区 - 有明确尺寸 + relative (子元素安全) */
+.hud {
+  width: 466px;
+  height: 28px;
+  line-height: 28px;
+  font-size: 15px;
+  color: #ffffff;
+  text-align: center;
+  background-color: #16162a;
+}
+
 .game-area {
+  width: 466px;
+  height: 260px;
+  background-color: #0f1020;
   position: relative;
-  width: 100%;
-  height: 60%;
-  background-color: #1a1a2e;
 }
 
 .game-canvas {
-  width: 100%;
-  height: 100%;
+  width: 466px;
+  height: 260px;
 }
 
-/* 控制区 */
 .controls-row {
-  width: 100%;
-  height: 40%;
+  width: 466px;
+  height: 178px;
   flex-direction: row;
-  background-color: #0d0d1a;
+  background-color: #101020;
 }
 
 .controls-half {
-  width: 50%;
-  height: 100%;
-  justify-content: center;
-  align-items: center;
-}
-
-/* D-pad 堆叠布局 - 纯 flex + margin, 不碰 absolute */
-.pad-stack {
+  width: 233px;
+  height: 178px;
   flex-direction: column;
-  align-items: center;
   justify-content: center;
-  width: 120px;
-}
-
-.pad-row-center {
-  flex-direction: row;
   align-items: center;
+}
+
+.pad {
+  flex-direction: column;
   justify-content: center;
-  margin-top: 2px;
+  align-items: center;
+  width: 160px;
 }
 
-/* 火男孩按键 */
-.btn-fire {
-  width: 40px;
-  height: 30px;
-  margin-top: 2px;
-  margin-left: 2px;
-  margin-right: 2px;
-  text-align: center;
-  line-height: 30px;
-  font-size: 18px;
-  color: #ffffff;
-  background-color: #cc3333;
-  border-radius: 6px;
-}
-
-/* 水女孩按键 */
-.btn-water {
-  width: 40px;
-  height: 30px;
-  margin-top: 2px;
-  margin-left: 2px;
-  margin-right: 2px;
-  text-align: center;
-  line-height: 30px;
-  font-size: 18px;
-  color: #ffffff;
-  background-color: #2266cc;
-  border-radius: 6px;
-}
-
-.btn-spacer {
-  opacity: 0.5;
-}
-
-.pad-label-top {
-  font-size: 16px;
+.pad-title {
+  font-size: 13px;
+  color: #9a9ab0;
   margin-bottom: 4px;
 }
 
-.pad-label-bottom {
-  font-size: 12px;
-  color: #888899;
-  margin-top: 6px;
+.pad-row {
+  flex-direction: row;
+  justify-content: center;
+  align-items: center;
+}
+
+.key {
+  width: 46px;
+  height: 30px;
+  line-height: 30px;
+  font-size: 18px;
+  text-align: center;
+  color: #ffffff;
+  border-radius: 6px;
+  margin: 2px;
+}
+
+.key-fire {
+  background-color: #cc3524;
+}
+
+.key-water {
+  background-color: #1f62c8;
+}
+
+.key-dim {
+  opacity: 0.45;
 }
 </style>
